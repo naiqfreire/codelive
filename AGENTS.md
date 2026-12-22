@@ -1,118 +1,98 @@
-# Codelive: Repository Instructions & AI Agent Guidelines (AGENTS.md)
+# Agent Rules (AGENTS.md)
 
-## 1. Scope & Architecture Overview
+## 1. Scope & Stack
 
-This repository is the single source of truth for **Codelive**, a real-time classroom code-sharing platform. The root `AGENTS.md` provides durable operating instructions, architectural boundaries, validation commands, and code quality guardrails for AI coding agents and human developers.
+Codelive = real-time classroom code-sharing platform. This file = source of truth for agents.
 
-### 1.1 Architecture Core
+Stack:
 
-- **Frontend**: React 19, TypeScript 7 (`strict: true`), Vite, Monaco Editor (`@monaco-editor/react`).
-- **Backend**: Java 25 LTS, Spring Boot 4.x, WebSockets with STOMP (`spring-boot-starter-websocket`).
-- **Security**: Dual-JWT (Short-lived Access Token, Long-lived Refresh Token SHA-256 hashed in DB), HttpOnly/Secure/SameSite=Strict cookies, Argon2id password hashing.
-- **Database & Persistence**: PostgreSQL 18/ Redis (integration tested via Testcontainers).
+- Frontend: React 19, TypeScript 7 (`strict: true`), Vite, Monaco Editor (`@monaco-editor/react`).
+- Backend: Java 25 LTS, Spring Boot 4.x, WebSockets + STOMP (`spring-boot-starter-websocket`).
+- Security: Dual-JWT (short access token, long refresh token SHA-256 hashed in DB), HttpOnly/Secure/SameSite=Strict cookies, Argon2id passwords.
+- Data: PostgreSQL 18 / Redis. Test via Testcontainers.
 
----
+## 2. Core Rules
 
-## 2. Operating Principles & Guardrails
+- Working code only. Plausibility != correctness. Verify with real tests + builds. No "done" without green checks.
+- Absolute grounding. Never invent file paths, APIs, versions, hashes, test outputs. Read real files. Run real tools.
+- Minimal surgical edits. Touch only what task needs. No drive-by refactors. No format sweeps. No unrelated changes.
+- Concise + direct. No filler, no flattery, no ceremonial openings. Report facts, diffs, test results only.
+- Preserve invariants from SPEC.md.
 
-- **Working Code Only**: Plausibility is not correctness. Verify every implementation with automated tests and builds before marking a task complete.
-- **Absolute Grounding**: Never fabricate file paths, APIs, library versions, commit hashes, or test outputs. Read real files and execute actual tools.
-- **Minimal Surgical Edits**: Touch only what the specific task requires. Avoid drive-by refactoring, formatting sweeps, or modifying unrelated code.
-- **Concise & Direct Communication**: Skip ceremonial openings, flattery, filler, and unnecessary emojis. Focus strictly on architectural facts, test results, and diffs.
-- **Preserve Invariants**: Respect all structural invariants and operational limits defined in `SPEC.md`.
+## 3. Verification Commands
 
----
+Run at key milestones. Never claim done without clean pass on affected checks.
 
-## 3. Command Execution & Local Verification Pipeline
+| Scope          | Command               | Purpose                                    |
+| :------------- | :-------------------- | :----------------------------------------- |
+| Frontend lint  | `npm run lint`        | ESLint                                     |
+| Frontend types | `npm run typecheck`   | TS 7 compiler                              |
+| Frontend unit  | `npm run test`        | Vitest + RTL                               |
+| Frontend build | `npm run build`       | Vite prod bundle                           |
+| Backend        | `./gradlew test`      | JUnit 5 + Testcontainers                   |
+| E2E            | `npx playwright test` | Multi-context host/spectator browser tests |
+| Git hygiene    | `git diff --check`    | Whitespace + merge markers                 |
 
-Coding agents must run local verification tools at key milestones during task execution. Never report completion without a clean pass on affected checks.
+### On Failure
 
-### 3.1 Verification Commands
+1. Read full error log + stack trace + failing line context.
+2. Fix root cause in code. Never suppress lint, deelte tests, weaken assertions.
+3. Re-run target command. Confirm pass.
 
-| Scope                     | Command               | Purpose                                                  |
-| :------------------------ | :-------------------- | :------------------------------------------------------- |
-| **Frontend Linting**      | `npm run lint`        | ESLint static code analysis                              |
-| **Frontend Typechecking** | `npm run typecheck`   | TypeScript 7 compiler verification                       |
-| **Frontend Unit Tests**   | `npm run test`        | Vitest / React Testing Library UI component checks       |
-| **Frontend Build**        | `npm run build`       | Vite production bundle verification                      |
-| **Backend Integration**   | `./gradlew test`      | JUnit 5 + Testcontainers Java 25 database/protocol tests |
-| **End-to-End E2E**        | `npx playwright test` | Multi-context host/spectator real-time browser tests     |
-| **Git Safety Check**      | `git diff --check`    | Detect whitespace errors and broken merge markers        |
+## 4. Doc Routing
 
-### 3.2 Error Diagnosis Protocol
+- `SPEC.md` = functional authority: requirements, API contracts, WS topics, DB schema, security rules, acceptance criteria.
+- `AGENTS.md` = workflow authority: commands, style, security rules, guardrails.
 
-When a test, build, or linter command fails:
+## 5. System Invariants (Non-Negotiable)
 
-1. Read the complete error log, stack trace, and failing line context before making edits.
-2. Fix the underlying root cause in code—never suppress rules, delete tests, or weaken assertion thresholds to force a pass.
-3. Re-run the targeted verification command to confirm resolution.
+1. Room codes: 6 chars, uppercase `[A-Z, 2-9]`. Exclude `0`, `O`, `1`, `I`.
+2. Heartbeat: 30s ping/pong timeout => room `ACTIVE` -> `INACTIVE`. Spectators cannot discover/join `INACTIVE` rooms.
+3. One room per spectator session. Server invalidates previous room token on join.
+4. Filename uniqueness: same extension + same case-insensitive name in same folder = forbidden.
+5. Caps: max 5,000 lines/file. Max 50 files/folders per room. Max 30 active spectators per room.
+6. Spectator viewer independence: read-only Monaco config (font scale, theme, scroll) per spectator. Never mutate host viewport.
 
----
+## 6. Workflow
 
-## 4. Documentation Routing & Grounding
+Plan -> Test Harness -> Small Impl -> Local Validate -> Review -> Merge.
 
-For all planning, implementation, and review tasks:s
+1. Plan task. Ground in SPEC.md + AGENTS.md.
+2. Write failing test first (JUnit / Vitest / Playwright).
+3. Implement minimal code.
+4. Run lint, typecheck, tests, build.
+5. Review diff. Fix edge cases. Re-verify.
 
-- **`SPEC.md`**: Primary authority for functional requirements, API contracts, WebSocket topics, database schemas, security rules, and acceptance criteria.
-- **`AGENTS.md`**: Primary authority for developer workflow, execution commands, coding style, security rules, and operational guardrails.
+Rules:
 
----
+- Small phases. No mega-prompts. No unconstrained rewrites.
+- Test harness first. No feature code before failing test exists.
+- Review diffs. Catch unused imports, stray deps, unintended edits.
 
-## 5. System Invariants & Non-Negotiable Rules
+## 7. Commits (Conventional Commits — Mandatory)
 
-AI agents must strictly uphold the following system boundaries defined in `SPEC.md`:
+Format: `type(scope): subject`
 
-1. **Room Code Normalization**: 6-character uppercase alphanumeric `[A-Z, 2-9]`, excluding ambiguous characters (`0`, `O`, `1`, `I`).
-2. **Heartbeat & Inactive State**: 30-second ping/pong timeout transitions rooms from `ACTIVE` to `INACTIVE`. Spectators cannot discover or join `INACTIVE` rooms.
-3. **Single-Room Spectator Limit**: A client session can join only one room at a time. Server invalidates previous room session tokens upon joining a new room.
-4. **Filename Uniqueness**: Two files of the same extension cannot share the exact same case-insensitive name within the same folder.
-5. **System Operational Caps**:
-   - Maximum file size: **5,000 lines**.
-   - Maximum workspace items: **50 files/folders** per room.
-   - Maximum room capacity: **30 active spectators** per room.
-6. **Spectator Viewer Independence**: Spectators maintain independent read-only Monaco Editor configurations (font scale, theme, scrolling) without altering the host's viewport.
+Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `style`, `perf`, `build`, `ci`.
 
----
+Scope = context folder/feature. Examples:
 
-## 6. Development & Review Workflow
+- `auth/` folder => `feat(auth): add refresh token rotation`
+- `room/` folder => `fix(room): normalize room code casing`
+- `editor/` folder => `refactor(editor): extract monaco config`
+- Cross-cutting => `chore(ci): pin gradle wrapper`
 
-Following the structured AI development workflow (Plan -> Test Harness -> Small Implementation -> Local Validation -> Independent Review -> Merge):
+Small commits. Human-reviewable. Hard limits:
 
-```
-  +-----------------------+
-  |  1. Plan Task (GSD)   |  <-- Grounded in SPEC.md & AGENTS.md
-  +-----------------------+
-              ||
-              \/
-  +-----------------------+
-  | 2. Build Test Harness |  <-- Write failing JUnit / Vitest / Playwright test
-  +-----------------------+
-              ||
-              \/
-  +-----------------------+
-  | 3. Implement Feature  |  <-- Minimal surgical code edits
-  +-----------------------+
-              ||
-              \/
-  +-----------------------+
-  | 4. Local Validation   |  <-- Run lint, typecheck, tests, build
-  +-----------------------+
-              ||
-              \/
-  +-----------------------+
-  | 5. Review & Refine    |  <-- Inspect diffs, fix edge cases, re-verify
-  +-----------------------+
-```
+- Max 2 files per commit.
+- ~100 lines changed per commit (add + del).
+- Reviewer must never need to open more than 3 files to review a commit.
 
-1. **Work in Small Phases**: Break complex features into small, reviewable tasks. Avoid single massive prompts or unconstrained rewrites.
-2. **Test Harness First**: Establish validation checks or failing test cases before writing feature logic.
-3. **Review Diffs Thoroughly**: Inspect generated diffs for unintended changes, unused imports, or extra dependencies.
+If change exceeds limits: split commit. One logical change per commit. No bundling. No "WIP" commits on shared branches.
 
----
+## 8. Security
 
-## 7. Security & Secret Protection
-
-- **No Hardcoded Secrets**: Secrets, JWT signing keys, database passwords, API tokens, and credentials must never be committed to source control.
-- **Password Hashing**: Always enforce **Argon2id** for host and room passwords.
-- **Cookie Security**: Ensure `httpOnly: true`, `secure: true`, and `sameSite: strict` flags are set on authentication token cookies.
-- **Token Storage**: Store SHA-256 hashed refresh tokens in the database for instant revocation capability.
+- No hardcoded secrets. No JWT keys, DB passwords, API tokens in source.
+- Passwords: Argon2id only.
+- Auth cookies: `httpOnly: true`, `secure: true`, `sameSite: strict`.
+- Refresh tokens: store SHA-256 hash in DB. Must support instant revocation.
