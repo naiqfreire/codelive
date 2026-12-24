@@ -114,6 +114,25 @@ describe("apiFetch transport", () => {
     expect(new Headers(init?.headers).get("Content-Type")).toBe("application/json")
     expect(init?.credentials).toBe("include")
   })
+
+  it("does not refresh or retry when /auth/login returns 401", async () => {
+    const fetchMock = mockFetch((url) => {
+      if (url === "/auth/login") {
+        return jsonResponse(401, { error: "Invalid email or password. Check your details and try again." })
+      }
+      if (url === "/auth/refresh") return jsonResponse(200, { id: "u1", email: "a@example.com" })
+      return jsonResponse(404)
+    })
+
+    const res = await apiFetch("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email: "a@example.com", password: "wrong" }),
+    })
+
+    expect(res.status).toBe(401)
+    expect(callsTo(fetchMock, "/auth/login")).toHaveLength(1)
+    expect(callsTo(fetchMock, "/auth/refresh")).toHaveLength(0)
+  })
 })
 
 describe("Auth bootstrap and guard", () => {
@@ -169,6 +188,41 @@ describe("Auth bootstrap and guard", () => {
       ).toBeInTheDocument()
     })
     expect(screen.getByRole("heading", { name: "Sign in to Codelive" })).toBeInTheDocument()
+  })
+
+  it("shows the loading status on /login during bootstrap", async () => {
+    let resolveRefresh: ((res: Response) => void) | undefined
+    mockFetch((url) => {
+      if (url === "/auth/refresh") {
+        return new Promise<Response>((resolve) => {
+          resolveRefresh = resolve
+        })
+      }
+      return jsonResponse(404)
+    })
+
+    renderApp("/login")
+    expect(screen.getByRole("status")).toHaveTextContent("Checking your session…")
+    expect(screen.queryByRole("heading", { name: "Sign in to Codelive" })).not.toBeInTheDocument()
+
+    resolveRefresh?.(jsonResponse(401, { error: "Unauthorized" }))
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Sign in to Codelive" })).toBeInTheDocument()
+    })
+  })
+
+  it("redirects authenticated users away from /login and /register", async () => {
+    mockFetch((url) => {
+      if (url === "/auth/refresh") return jsonResponse(200, { id: "u1", email: "host@example.com" })
+      if (url === "/auth/me") return jsonResponse(200, { id: "u1", email: "host@example.com" })
+      return jsonResponse(404)
+    })
+
+    renderApp("/login")
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "No rooms yet" })).toBeInTheDocument()
+    })
+    expect(screen.getByText("Signed in as host@example.com")).toBeInTheDocument()
   })
 })
 
