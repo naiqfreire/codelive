@@ -2,7 +2,7 @@ import { useNavigate } from "react-router"
 import { SignOut } from "@phosphor-icons/react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { useAuth } from "@/features/auth/AuthContext"
+import { useAuth } from "@/features/auth/useAuth"
 
 export function HostShellPage() {
   const navigate = useNavigate()

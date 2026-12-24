@@ -1,20 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { apiFetch, refreshSession } from "@/lib/api"
-
-export type User = { id: string; email: string }
-export type AuthStatus = "loading" | "authenticated" | "anonymous"
-
-type AuthContextValue = {
-  status: AuthStatus
-  user: User | null
-  sessionExpired: boolean
-  authenticate(user: User): void
-  logout(): Promise<void>
-  refresh(): Promise<void>
-  dismissSessionExpired(): void
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null)
+import { AuthContext, type AuthStatus, type User } from "./context"
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading")
@@ -22,7 +8,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [sessionExpired, setSessionExpired] = useState(false)
 
   const bootstrap = useCallback(async () => {
-    setStatus("loading")
     let refreshed = false
     try {
       refreshed = await refreshSession()
@@ -53,7 +38,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- bootstrap sets state only after awaiting the refresh request
     void bootstrap()
+  }, [bootstrap])
+
+  const refresh = useCallback(async () => {
+    setStatus("loading")
+    await bootstrap()
   }, [bootstrap])
 
   const authenticate = useCallback((nextUser: User) => {
@@ -79,15 +70,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ status, user, sessionExpired, authenticate, logout, refresh: bootstrap, dismissSessionExpired }}
+      value={{ status, user, sessionExpired, authenticate, logout, refresh, dismissSessionExpired }}
     >
       {children}
     </AuthContext.Provider>
   )
-}
-
-export function useAuth(): AuthContextValue {
-  const ctx = useContext(AuthContext)
-  if (!ctx) throw new Error("useAuth must be used within <AuthProvider>")
-  return ctx
 }
