@@ -186,13 +186,17 @@ class AuthFlowIntegrationTest {
         assertThat(setCookies(success)).hasSize(2);
 
         MvcResult wrongPassword = login(email, "wrong horse battery");
+        MvcResult shortWrongPassword = login(email, "short");
         MvcResult unknownEmail = login(uniqueEmail("missing"), password);
         assertThat(wrongPassword.getResponse().getStatus()).isEqualTo(401);
+        assertThat(shortWrongPassword.getResponse().getStatus()).isEqualTo(401);
         assertThat(unknownEmail.getResponse().getStatus()).isEqualTo(401);
         String expected = "{\"error\":\"Invalid email or password. Check your details and try again.\"}";
         assertThat(wrongPassword.getResponse().getContentAsString()).isEqualTo(expected);
+        assertThat(shortWrongPassword.getResponse().getContentAsString()).isEqualTo(expected);
         assertThat(unknownEmail.getResponse().getContentAsString()).isEqualTo(expected);
         assertThat(setCookies(wrongPassword)).isEmpty();
+        assertThat(setCookies(shortWrongPassword)).isEmpty();
         assertThat(setCookies(unknownEmail)).isEmpty();
     }
 

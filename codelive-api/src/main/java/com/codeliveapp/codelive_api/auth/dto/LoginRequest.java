@@ -12,7 +12,7 @@ public class LoginRequest {
     private String email;
 
     @NotBlank
-    @Size(min = 8, max = 128)
+    @Size(max = 128)
     private String password;
 
     public String getEmail() {
