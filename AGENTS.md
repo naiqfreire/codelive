@@ -23,15 +23,17 @@ Stack:
 
 Run at key milestones. Never claim done without clean pass on affected checks.
 
-| Scope          | Command               | Purpose                                    |
-| :------------- | :-------------------- | :----------------------------------------- |
-| Frontend lint  | `npm run lint`        | ESLint                                     |
-| Frontend types | `npm run typecheck`   | TS 7 compiler                              |
-| Frontend unit  | `npm run test`        | Vitest + RTL                               |
-| Frontend build | `npm run build`       | Vite prod bundle                           |
-| Backend        | `./gradlew test`      | JUnit 5 + Testcontainers                   |
-| E2E            | `npx playwright test` | Multi-context host/spectator browser tests |
-| Git hygiene    | `git diff --check`    | Whitespace + merge markers                 |
+| Scope          | Command                                     | Purpose                                    |
+| :------------- | :------------------------------------------ | :----------------------------------------- |
+| Frontend lint  | `npm --prefix codelive-web run lint`        | oxlint static code analysis                |
+| Frontend types | `npm --prefix codelive-web run typecheck`   | TS 7 compiler                              |
+| Frontend unit  | `npm --prefix codelive-web run test`        | Vitest + RTL                               |
+| Frontend build | `npm --prefix codelive-web run build`       | Vite prod bundle                           |
+| Backend        | `cd codelive-api && ./mvnw test`            | JUnit 5 + Testcontainers                   |
+| E2E            | `npx playwright test`                       | Multi-context host/spectator browser tests |
+| Git hygiene    | `git diff --check`                          | Whitespace + merge markers                 |
+
+`codelive-web/` is a standalone npm package with no root `package.json` or workspaces; run frontend commands from the repo root. On Windows shells, `npm.cmd`/`npx.cmd` may be used instead of `npm`/`npx`.
 
 ### On Failure
 
