@@ -22,7 +22,8 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
     })
   }
   let res = await send()
-  if (res.status === 401 && input !== "/auth/refresh" && (await refreshSession())) {
+  const refreshable = res.status === 401 && input !== "/auth/refresh" && input !== "/auth/login"
+  if (refreshable && (await refreshSession())) {
     res = await send()
   }
   return res
