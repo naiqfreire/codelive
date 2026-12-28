@@ -10,7 +10,7 @@ export function HostShellPage() {
 
   const handleSignOut = async () => {
     await logout()
-    navigate("/login", { replace: true })
+    navigate("/join", { replace: true })
   }
 
   return (

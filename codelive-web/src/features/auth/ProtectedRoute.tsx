@@ -19,7 +19,7 @@ export function ProtectedRoute() {
   }
 
   if (status === "anonymous") {
-    return <Navigate to="/login" replace />
+    return <Navigate to="/join" replace />
   }
 
   return <Outlet />
