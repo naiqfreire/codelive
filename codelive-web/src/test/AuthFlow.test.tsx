@@ -136,13 +136,13 @@ describe("apiFetch transport", () => {
 })
 
 describe("Auth bootstrap and guard", () => {
-  it("ends anonymous with no expired notice when refresh fails", async () => {
+  it("ends anonymous and redirects / to the join page when refresh fails", async () => {
     anonymousUntilLogin()
     renderApp("/")
 
     expect(screen.getByRole("status")).toHaveTextContent("Checking your session…")
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "Sign in to Codelive" })).toBeInTheDocument()
+      expect(screen.getByRole("heading", { name: "Join a room" })).toBeInTheDocument()
     })
     expect(
       screen.queryByText("Your session has expired. Sign in again to continue."),
@@ -181,7 +181,7 @@ describe("Auth bootstrap and guard", () => {
       return jsonResponse(404)
     })
 
-    renderApp("/")
+    renderApp("/login")
     await waitFor(() => {
       expect(
         screen.getByText("Your session has expired. Sign in again to continue."),
@@ -439,7 +439,7 @@ describe("RegisterPage", () => {
 })
 
 describe("Host shell", () => {
-  it("omits signed-in label when email is missing and signs out to login", async () => {
+  it("omits signed-in label when email is missing and signs out to join", async () => {
     const user = userEvent.setup()
     const fetchMock = mockFetch((url, init) => {
       if (url === "/auth/refresh") return jsonResponse(200, { id: "u1" })
@@ -457,7 +457,7 @@ describe("Host shell", () => {
 
     await user.click(screen.getByRole("button", { name: "Sign out" }))
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "Sign in to Codelive" })).toBeInTheDocument()
+      expect(screen.getByRole("heading", { name: "Join a room" })).toBeInTheDocument()
     })
     const logoutCalls = callsTo(fetchMock, "/auth/logout")
     expect(logoutCalls).toHaveLength(1)
