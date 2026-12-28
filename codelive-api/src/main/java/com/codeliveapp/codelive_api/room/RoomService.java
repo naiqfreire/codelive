@@ -27,16 +27,19 @@ public class RoomService {
     private final RoomRepository roomRepository;
     private final RoomCodeGenerator roomCodeGenerator;
     private final PasswordEncoder passwordEncoder;
+    private final RoomHeartbeatService heartbeatService;
     private final TransactionTemplate transactionTemplate;
 
     public RoomService(
             RoomRepository roomRepository,
             RoomCodeGenerator roomCodeGenerator,
             PasswordEncoder passwordEncoder,
+            RoomHeartbeatService heartbeatService,
             PlatformTransactionManager transactionManager) {
         this.roomRepository = roomRepository;
         this.roomCodeGenerator = roomCodeGenerator;
         this.passwordEncoder = passwordEncoder;
+        this.heartbeatService = heartbeatService;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
@@ -83,10 +86,11 @@ public class RoomService {
         return roomRepository.findByHostIdOrderByCreatedAtDesc(hostId);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public RoomLookupResponse lookupRoom(String rawCode) {
         Room room = roomRepository.findByCode(normalizeCode(rawCode))
                 .orElseThrow(RoomNotFoundException::new);
+        heartbeatService.syncStatusFromHeartbeat(room);
         if (room.getStatus() != RoomStatus.ACTIVE) {
             throw new RoomInactiveException();
         }
@@ -100,6 +104,7 @@ public class RoomService {
         if (!room.getHostId().equals(hostId)) {
             throw new RoomNotFoundException();
         }
+        heartbeatService.syncStatusFromHeartbeat(room);
         if (room.getStatus() == RoomStatus.ACTIVE) {
             throw new RoomActiveException();
         }
