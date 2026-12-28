@@ -4,6 +4,7 @@ import { ProtectedRoute } from "@/features/auth/ProtectedRoute"
 import { PublicOnlyRoute } from "@/features/auth/PublicOnlyRoute"
 import { RegisterPage } from "@/features/auth/RegisterPage"
 import { JoinPage } from "@/features/join/JoinPage"
+import { HostRoomWorkspacePage } from "@/features/rooms/HostRoomWorkspacePage"
 import { HostShellPage } from "@/features/rooms/HostShellPage"
 
 export default function App() {
@@ -17,6 +18,7 @@ export default function App() {
       </Route>
       <Route element={<ProtectedRoute />}>
         <Route path="/" element={<HostShellPage />} />
+        <Route path="/rooms/:code/workspace" element={<HostRoomWorkspacePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
