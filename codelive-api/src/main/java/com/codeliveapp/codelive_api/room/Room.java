@@ -94,6 +94,10 @@ public class Room {
         return status;
     }
 
+    public void setStatus(RoomStatus status) {
+        this.status = status;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
