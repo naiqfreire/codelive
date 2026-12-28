@@ -10,7 +10,7 @@ type PasswordFieldProps = {
   value: string
   onChange: (value: string) => void
   onBlur?: () => void
-  autoComplete: "current-password" | "new-password"
+  autoComplete: "current-password" | "new-password" | "off"
   error?: string
   helper?: string
 }
