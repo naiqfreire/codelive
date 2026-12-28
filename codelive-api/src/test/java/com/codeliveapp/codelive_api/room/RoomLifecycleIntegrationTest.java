@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -47,6 +50,15 @@ class RoomLifecycleIntegrationTest {
 
     @Autowired
     PasswordEncoder passwordEncoder;
+
+    @Autowired
+    StringRedisTemplate stringRedisTemplate;
+
+    private void markActive(String roomId, String code) {
+        jdbcTemplate.update("UPDATE rooms SET status = 'ACTIVE' WHERE id = ?::uuid", roomId);
+        stringRedisTemplate.opsForValue().set(
+                "room:" + code + ":heartbeat", Instant.now().toString(), Duration.ofSeconds(30));
+    }
 
     @DynamicPropertySource
     static void secrets(DynamicPropertyRegistry registry) {
@@ -193,7 +205,7 @@ class RoomLifecycleIntegrationTest {
         String body = created.getResponse().getContentAsString();
         String id = extractJsonString(body, "id");
         String code = extractJsonString(body, "code");
-        jdbcTemplate.update("UPDATE rooms SET status = 'ACTIVE' WHERE id = ?::uuid", id);
+        markActive(id, code);
 
         mockMvc.perform(get("/rooms/{code}/lookup", "  " + code.toLowerCase() + "  "))
                 .andExpect(status().isOk())
@@ -226,8 +238,8 @@ class RoomLifecycleIntegrationTest {
         String otherAccess = registerAndGetAccessCookie(uniqueEmail("other"));
 
         MvcResult activeCreated = createRoom(hostAccess, roomJson("Active Room", "PUBLIC", null));
-        String activeId = extractJsonString(activeCreated.getResponse().getContentAsString(), "id");
-        jdbcTemplate.update("UPDATE rooms SET status = 'ACTIVE' WHERE id = ?::uuid", activeId);
+        String activeBody = activeCreated.getResponse().getContentAsString();
+        markActive(extractJsonString(activeBody, "id"), extractJsonString(activeBody, "code"));
         MvcResult inactiveCreated = createRoom(hostAccess, roomJson("Inactive Room", "PUBLIC", null));
         String inactiveCode = extractJsonString(inactiveCreated.getResponse().getContentAsString(), "code");
         MvcResult otherCreated = createRoom(otherAccess, roomJson("Other Room", "PUBLIC", null));
@@ -276,7 +288,7 @@ class RoomLifecycleIntegrationTest {
         String activeBody = activeCreated.getResponse().getContentAsString();
         String activeId = extractJsonString(activeBody, "id");
         String activeCode = extractJsonString(activeBody, "code");
-        jdbcTemplate.update("UPDATE rooms SET status = 'ACTIVE' WHERE id = ?::uuid", activeId);
+        markActive(activeId, activeCode);
 
         mockMvc.perform(delete("/rooms/{code}", activeCode)
                 .cookie(new Cookie("access_token", hostAccess)))
