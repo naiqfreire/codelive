@@ -47,6 +47,7 @@ const anonymousUntilLogin = (extra?: (url: string, init?: RequestInit) => Respon
     const handled = extra?.(url, init)
     if (handled) return handled
     if (url === "/auth/refresh") return jsonResponse(401, { error: "Unauthorized" })
+    if (url === "/rooms" && (init?.method ?? "GET") === "GET") return jsonResponse(200, [])
     return jsonResponse(404, { error: "Not found" })
   })
 
@@ -136,13 +137,13 @@ describe("apiFetch transport", () => {
 })
 
 describe("Auth bootstrap and guard", () => {
-  it("ends anonymous with no expired notice when refresh fails", async () => {
+  it("ends anonymous and redirects / to the join page when refresh fails", async () => {
     anonymousUntilLogin()
     renderApp("/")
 
     expect(screen.getByRole("status")).toHaveTextContent("Checking your session…")
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "Sign in to Codelive" })).toBeInTheDocument()
+      expect(screen.getByRole("heading", { name: "Join a room" })).toBeInTheDocument()
     })
     expect(
       screen.queryByText("Your session has expired. Sign in again to continue."),
@@ -158,6 +159,7 @@ describe("Auth bootstrap and guard", () => {
         })
       }
       if (url === "/auth/me") return jsonResponse(200, { id: "u1", email: "host@example.com" })
+      if (url === "/rooms") return jsonResponse(200, [])
       return jsonResponse(404)
     })
 
@@ -168,10 +170,8 @@ describe("Auth bootstrap and guard", () => {
     await waitFor(() => {
       expect(screen.getByText("Signed in as host@example.com")).toBeInTheDocument()
     })
-    expect(screen.getByRole("heading", { name: "No rooms yet" })).toBeInTheDocument()
-    expect(
-      screen.getByText("Rooms you create will appear here. Room creation is coming soon."),
-    ).toBeInTheDocument()
+    expect(await screen.findByText("No rooms yet")).toBeInTheDocument()
+    expect(screen.getByText("Create your first room above to start sharing code.")).toBeInTheDocument()
   })
 
   it("shows the session-expired notice on login when /auth/me fails after refresh", async () => {
@@ -181,7 +181,7 @@ describe("Auth bootstrap and guard", () => {
       return jsonResponse(404)
     })
 
-    renderApp("/")
+    renderApp("/login")
     await waitFor(() => {
       expect(
         screen.getByText("Your session has expired. Sign in again to continue."),
@@ -215,6 +215,7 @@ describe("Auth bootstrap and guard", () => {
     mockFetch((url) => {
       if (url === "/auth/refresh") return jsonResponse(200, { id: "u1", email: "host@example.com" })
       if (url === "/auth/me") return jsonResponse(200, { id: "u1", email: "host@example.com" })
+      if (url === "/rooms") return jsonResponse(200, [])
       return jsonResponse(404)
     })
 
@@ -439,11 +440,12 @@ describe("RegisterPage", () => {
 })
 
 describe("Host shell", () => {
-  it("omits signed-in label when email is missing and signs out to login", async () => {
+  it("omits signed-in label when email is missing and signs out to join", async () => {
     const user = userEvent.setup()
     const fetchMock = mockFetch((url, init) => {
       if (url === "/auth/refresh") return jsonResponse(200, { id: "u1" })
       if (url === "/auth/me") return jsonResponse(200, { id: "u1" })
+      if (url === "/rooms") return jsonResponse(200, [])
       if (url === "/auth/logout" && init?.method === "POST") return jsonResponse(204)
       return jsonResponse(404)
     })
@@ -453,11 +455,11 @@ describe("Host shell", () => {
       expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument()
     })
     expect(screen.queryByText(/Signed in as/)).not.toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: "No rooms yet" })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: "No rooms yet" })).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Sign out" }))
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "Sign in to Codelive" })).toBeInTheDocument()
+      expect(screen.getByRole("heading", { name: "Join a room" })).toBeInTheDocument()
     })
     const logoutCalls = callsTo(fetchMock, "/auth/logout")
     expect(logoutCalls).toHaveLength(1)

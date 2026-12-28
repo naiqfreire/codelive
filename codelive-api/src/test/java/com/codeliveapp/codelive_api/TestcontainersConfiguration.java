@@ -6,6 +6,8 @@ import org.springframework.context.annotation.Bean;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
+import com.redis.testcontainers.RedisContainer;
+
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
 
@@ -13,6 +15,12 @@ public class TestcontainersConfiguration {
 	@ServiceConnection
 	PostgreSQLContainer postgresContainer() {
 		return new PostgreSQLContainer(DockerImageName.parse("postgres:18"));
+	}
+
+	@Bean
+	@ServiceConnection
+	RedisContainer redisContainer() {
+		return new RedisContainer(DockerImageName.parse("redis:7-alpine"));
 	}
 
 }

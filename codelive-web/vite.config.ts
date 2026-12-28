@@ -12,6 +12,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/auth": { target: "http://localhost:8080", changeOrigin: false },
+      "/rooms": { target: "http://localhost:8080", changeOrigin: false },
+      "/ws-codelive": { target: "ws://localhost:8080", ws: true, changeOrigin: false },
     },
   },
   test: {

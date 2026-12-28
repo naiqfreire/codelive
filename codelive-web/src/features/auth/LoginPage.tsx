@@ -181,6 +181,12 @@ export function LoginPage() {
               New to Codelive? Create an account
             </Link>
           </p>
+
+          <p className="text-center text-sm break-words">
+            <Link to="/join" className="text-foreground underline underline-offset-4">
+              Joining a class? Enter a room code
+            </Link>
+          </p>
         </div>
       </Card>
     </main>
