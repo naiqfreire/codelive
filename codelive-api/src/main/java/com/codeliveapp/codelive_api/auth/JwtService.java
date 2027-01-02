@@ -21,6 +21,7 @@ public class JwtService {
 
     public static final Duration ACCESS_TTL = Duration.ofMinutes(15);
     public static final Duration REFRESH_TTL = Duration.ofDays(7);
+    public static final Duration SPECTATOR_TTL = Duration.ofHours(12);
 
     private final SecretKey accessKey;
     private final SecretKey refreshKey;
@@ -61,8 +62,27 @@ public class JwtService {
                 .compact();
     }
 
+    public String issueSpectatorToken(UUID clientSessionId, String roomCode, String nickname) {
+        Instant now = Instant.now();
+        return Jwts.builder()
+                .issuer(issuer)
+                .subject(clientSessionId.toString())
+                .id(UUID.randomUUID().toString())
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plus(SPECTATOR_TTL)))
+                .claim("token_type", "spectator")
+                .claim("room_code", roomCode)
+                .claim("nickname", nickname)
+                .signWith(accessKey, Jwts.SIG.HS256)
+                .compact();
+    }
+
     public Claims parseAccessToken(String token) {
         return parse(token, accessKey, "access");
+    }
+
+    public Claims parseSpectatorToken(String token) {
+        return parse(token, accessKey, "spectator");
     }
 
     public Claims parseRefreshToken(String token) {

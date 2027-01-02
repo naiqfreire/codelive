@@ -12,6 +12,9 @@ import jakarta.servlet.http.HttpServletResponse;
 @Component
 public class AuthCookies {
 
+    public static final String SPECTATOR_COOKIE = "spectator_token";
+    public static final String CLIENT_SESSION_COOKIE = "client_session_id";
+
     private final boolean secure;
     private final String sameSite;
 
@@ -38,5 +41,14 @@ public class AuthCookies {
         response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from("refresh_token", "")
                 .httpOnly(true).secure(secure).sameSite(sameSite)
                 .path("/auth/refresh").maxAge(Duration.ZERO).build().toString());
+    }
+
+    public void writeSpectator(HttpServletResponse response, String spectatorJwt, String clientSessionId) {
+        response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from(SPECTATOR_COOKIE, spectatorJwt)
+                .httpOnly(true).secure(secure).sameSite(sameSite)
+                .path("/").build().toString());
+        response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from(CLIENT_SESSION_COOKIE, clientSessionId)
+                .httpOnly(true).secure(secure).sameSite(sameSite)
+                .path("/").maxAge(Duration.ofDays(7)).build().toString());
     }
 }

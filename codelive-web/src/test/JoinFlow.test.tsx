@@ -6,6 +6,22 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import App from "@/App"
 import { AuthProvider } from "@/features/auth/AuthContext"
 
+vi.mock("@stomp/stompjs", () => ({
+  Client: class {
+    activate() {}
+    deactivate() {
+      return Promise.resolve()
+    }
+    subscribe() {
+      return { unsubscribe() {} }
+    }
+  },
+}))
+
+vi.mock("@monaco-editor/react", () => ({
+  default: () => null,
+}))
+
 type FetchArgs = [input: string, init?: RequestInit]
 
 function jsonResponse(status: number, body?: unknown): Response {
@@ -101,8 +117,7 @@ describe("Join routes", () => {
     expect(screen.getByText("Public room")).toBeInTheDocument()
     expect(screen.queryByLabelText("Room password")).not.toBeInTheDocument()
     expect(screen.getByLabelText("Nickname")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Join room" })).toBeDisabled()
-    expect(screen.getByText("Joining a room as a spectator is coming in a later update.")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Join room" })).toBeEnabled()
 
     const lookups = callsTo(fetchMock, "/rooms/AB23CD/lookup")
     expect(lookups).toHaveLength(1)
@@ -184,6 +199,56 @@ describe("Join routes", () => {
 
     expect(screen.getByText("Enter a 6-character room code.")).toBeInTheDocument()
     expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith("/rooms/"))).toBe(false)
+  })
+
+  it("joins a public room and navigates to the spectator view", async () => {
+    const user = userEvent.setup()
+    const fetchMock = anonymousWithLookup((url, init) => {
+      if (url === "/rooms/AB23CD/lookup") {
+        return jsonResponse(200, { code: "AB23CD", name: "Algorithms 101", isPrivate: false, status: "ACTIVE" })
+      }
+      if (url === "/rooms/AB23CD/join" && init?.method === "POST") {
+        return jsonResponse(200, { code: "AB23CD", nickname: "Alice" })
+      }
+      if (url === "/rooms/AB23CD/watch/items") return jsonResponse(200, { items: [] })
+      return undefined
+    })
+    renderApp("/join/AB23CD")
+
+    await user.click(await screen.findByRole("button", { name: "Look up room" }))
+    await user.type(await screen.findByLabelText("Nickname"), "Alice")
+    await user.click(screen.getByRole("button", { name: "Join room" }))
+
+    expect(await screen.findByRole("heading", { name: "Spectator view" })).toBeInTheDocument()
+    const joins = callsTo(fetchMock, "/rooms/AB23CD/join")
+    expect(joins).toHaveLength(1)
+    expect(joins[0][1]?.credentials).toBe("include")
+    expect(JSON.parse(String(joins[0][1]?.body))).toEqual({ nickname: "Alice" })
+  })
+
+  it("sends the room password for private rooms and shows join errors", async () => {
+    const user = userEvent.setup()
+    const fetchMock = anonymousWithLookup((url, init) => {
+      if (url === "/rooms/PR2345/lookup") {
+        return jsonResponse(200, { code: "PR2345", name: "Private Seminar", isPrivate: true, status: "ACTIVE" })
+      }
+      if (url === "/rooms/PR2345/join" && init?.method === "POST") {
+        return jsonResponse(409, { error: "NICKNAME_TAKEN" })
+      }
+      return undefined
+    })
+    renderApp("/join/PR2345")
+
+    await user.click(await screen.findByRole("button", { name: "Look up room" }))
+    await user.type(await screen.findByLabelText("Nickname"), "Alice")
+    await user.type(screen.getByLabelText("Room password"), "secret")
+    await user.click(screen.getByRole("button", { name: "Join room" }))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That nickname is already taken in this room. Try another one.",
+    )
+    const joins = callsTo(fetchMock, "/rooms/PR2345/join")
+    expect(JSON.parse(String(joins[0][1]?.body))).toEqual({ nickname: "Alice", password: "secret" })
   })
 
   it("links to /join from login and register pages", async () => {

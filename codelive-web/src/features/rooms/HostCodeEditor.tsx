@@ -5,12 +5,14 @@ import { Button } from "@/components/ui/button"
 import { fetchContent, RoomApiError, saveContent, type WorkspaceItem } from "./roomApi"
 
 export const AUTOSAVE_DELAY_MS = 600
+export const BROADCAST_DEBOUNCE_MS = 300
 
 type SaveStatus = { kind: "idle" | "saving" | "saved" | "error"; message?: string }
 
 type HostCodeEditorProps = {
   code: string
   file: WorkspaceItem | null
+  onBroadcast?: (fileId: string, content: string) => void
 }
 
 function displayName(file: WorkspaceItem): string {
@@ -57,7 +59,7 @@ function saveErrorMessage(error: unknown): string {
   return "Couldn't save changes. Check your connection and try again."
 }
 
-export function HostCodeEditor({ code, file }: HostCodeEditorProps) {
+export function HostCodeEditor({ code, file, onBroadcast }: HostCodeEditorProps) {
   const [loaded, setLoaded] = useState<{ fileId: string; content: string } | null>(null)
   const [failedFile, setFailedFile] = useState<{ fileId: string; token: number } | null>(null)
   const [status, setStatus] = useState<SaveStatus>({ kind: "idle" })
@@ -67,6 +69,8 @@ export function HostCodeEditor({ code, file }: HostCodeEditorProps) {
   const contentRef = useRef("")
   const dirtyRef = useRef(false)
   const timerRef = useRef<number | null>(null)
+  const broadcastTimerRef = useRef<number | null>(null)
+  const onBroadcastRef = useRef(onBroadcast)
   const draftsRef = useRef(new Map<string, string>())
   const savingRef = useRef(false)
   const pendingSaveRef = useRef<{ fileId: string; content: string } | null>(null)
@@ -76,6 +80,13 @@ export function HostCodeEditor({ code, file }: HostCodeEditorProps) {
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current)
       timerRef.current = null
+    }
+  }
+
+  function clearBroadcastTimer() {
+    if (broadcastTimerRef.current !== null) {
+      window.clearTimeout(broadcastTimerRef.current)
+      broadcastTimerRef.current = null
     }
   }
 
@@ -132,6 +143,10 @@ export function HostCodeEditor({ code, file }: HostCodeEditorProps) {
     runSaveRef.current = runSave
   })
 
+  useEffect(() => {
+    onBroadcastRef.current = onBroadcast
+  })
+
   function flushCurrent() {
     clearTimer()
     const fileId = activeFileIdRef.current
@@ -144,6 +159,7 @@ export function HostCodeEditor({ code, file }: HostCodeEditorProps) {
 
   useEffect(() => {
     clearTimer()
+    clearBroadcastTimer()
     if (!fileId) {
       activeFileIdRef.current = null
       return
@@ -184,12 +200,17 @@ export function HostCodeEditor({ code, file }: HostCodeEditorProps) {
     return () => {
       cancelled = true
       clearTimer()
+      const shouldBroadcast = broadcastTimerRef.current !== null
+      clearBroadcastTimer()
       const shouldFlush = dirtyRef.current
       const snapshot = contentRef.current
       activeFileIdRef.current = null
       dirtyRef.current = false
       if (shouldFlush) {
         void runSaveRef.current(fileId, snapshot)
+      }
+      if (shouldBroadcast) {
+        onBroadcastRef.current?.(fileId, snapshot)
       }
     }
   }, [code, fileId, reloadToken])
@@ -206,6 +227,13 @@ export function HostCodeEditor({ code, file }: HostCodeEditorProps) {
     dirtyRef.current = true
     setStatus({ kind: "saving" })
     scheduleSave(activeId)
+    if (broadcastTimerRef.current !== null) {
+      window.clearTimeout(broadcastTimerRef.current)
+    }
+    broadcastTimerRef.current = window.setTimeout(() => {
+      broadcastTimerRef.current = null
+      onBroadcastRef.current?.(activeId, next)
+    }, BROADCAST_DEBOUNCE_MS)
   }
 
   if (!file) {
