@@ -1,19 +1,41 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
-import { Link, useParams } from "react-router"
+import { Link, useNavigate, useParams } from "react-router"
 import { DoorOpen, MagnifyingGlass } from "@phosphor-icons/react"
 import { useMutation } from "@tanstack/react-query"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
+import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { PasswordField } from "@/features/auth/PasswordField"
 import { lookupRoom, normalizeRoomCode, RoomApiError, type RoomLookup } from "@/features/rooms/roomApi"
+import { joinRoom } from "@/features/spectator/spectatorApi"
 
 const CODE_PATTERN = /^[A-HJ-NP-Z2-9]{6}$/
 const ROOM_NOT_FOUND = "We couldn't find a room with that code. Check the code and try again."
 const ROOM_INACTIVE = "This room is inactive. Ask your host to start it again."
 const LOOKUP_FAILED = "We couldn't look up that room. Check your connection and try again."
+const JOIN_FAILED = "We couldn't join this room. Check your connection and try again."
+
+function joinErrorMessage(error: unknown): string {
+  if (error instanceof RoomApiError) {
+    switch (error.code) {
+      case "ROOM_NOT_FOUND":
+        return ROOM_NOT_FOUND
+      case "ROOM_INACTIVE":
+        return ROOM_INACTIVE
+      case "NICKNAME_TAKEN":
+        return "That nickname is already taken in this room. Try another one."
+      case "INVALID_NICKNAME":
+        return "Enter a nickname up to 30 characters."
+      case "ROOM_FULL":
+        return "This room is full. Try again later."
+      case "WRONG_PASSWORD":
+        return "That room password isn't correct."
+    }
+  }
+  return JOIN_FAILED
+}
 
 export function JoinPage() {
   const { code } = useParams()
@@ -22,18 +44,22 @@ export function JoinPage() {
 }
 
 function JoinPageContent({ initialCode }: { initialCode: string }) {
+  const navigate = useNavigate()
   const [code, setCode] = useState(initialCode)
   const [codeError, setCodeError] = useState<string | null>(null)
   const [lookupError, setLookupError] = useState<string | null>(null)
+  const [joinError, setJoinError] = useState<string | null>(null)
   const [room, setRoom] = useState<RoomLookup | null>(null)
   const [password, setPassword] = useState("")
   const [nickname, setNickname] = useState("")
   const errorRef = useRef<HTMLDivElement>(null)
+  const joinErrorRef = useRef<HTMLDivElement>(null)
 
   const mutation = useMutation({
     mutationFn: (normalized: string) => lookupRoom(normalized),
     onSuccess: (found) => {
       setLookupError(null)
+      setJoinError(null)
       setRoom(found)
     },
     onError: (error: unknown) => {
@@ -48,11 +74,46 @@ function JoinPageContent({ initialCode }: { initialCode: string }) {
     },
   })
 
+  const joinMutation = useMutation({
+    mutationFn: () => {
+      if (!room) {
+        throw new RoomApiError(400, "ROOM_NOT_FOUND")
+      }
+      return joinRoom(room.code, nickname, room.isPrivate ? password : undefined)
+    },
+    onSuccess: (joined) => {
+      setJoinError(null)
+      navigate(`/watch/${joined.code}`)
+    },
+    onError: (error: unknown) => {
+      setJoinError(joinErrorMessage(error))
+    },
+  })
+
   useEffect(() => {
     if (lookupError) {
       errorRef.current?.focus()
     }
   }, [lookupError])
+
+  useEffect(() => {
+    if (joinError) {
+      joinErrorRef.current?.focus()
+    }
+  }, [joinError])
+
+  const handleJoin = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setJoinError(null)
+    if (!room) {
+      return
+    }
+    if (!nickname.trim()) {
+      setJoinError("Enter a nickname.")
+      return
+    }
+    joinMutation.mutate()
+  }
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -131,7 +192,11 @@ function JoinPageContent({ initialCode }: { initialCode: string }) {
           ) : null}
 
           {room ? (
-            <div className="flex flex-col gap-4 border-t border-border pt-5">
+            <form
+              onSubmit={handleJoin}
+              noValidate
+              className="flex flex-col gap-4 border-t border-border pt-5"
+            >
               <div className="flex flex-col gap-1">
                 <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   {room.isPrivate ? "Private room" : "Public room"}
@@ -146,6 +211,7 @@ function JoinPageContent({ initialCode }: { initialCode: string }) {
                   value={nickname}
                   onChange={(event) => setNickname(event.target.value)}
                   autoComplete="off"
+                  maxLength={30}
                   className="h-11"
                 />
               </Field>
@@ -160,14 +226,29 @@ function JoinPageContent({ initialCode }: { initialCode: string }) {
                 />
               ) : null}
 
-              <Button type="button" disabled className="h-11 w-full text-base font-semibold">
+              {joinError ? (
+                <Alert
+                  ref={joinErrorRef}
+                  variant="destructive"
+                  tabIndex={-1}
+                  className="border-destructive/50"
+                >
+                  <AlertDescription className="break-words text-destructive">
+                    {joinError}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+
+              <Button
+                type="submit"
+                disabled={joinMutation.isPending}
+                aria-busy={joinMutation.isPending}
+                className="h-11 w-full text-base font-semibold"
+              >
                 <DoorOpen size={18} aria-hidden="true" />
-                <span>Join room</span>
+                <span>{joinMutation.isPending ? "Joining…" : "Join room"}</span>
               </Button>
-              <FieldDescription className="text-center break-words">
-                Joining a room as a spectator is coming in a later update.
-              </FieldDescription>
-            </div>
+            </form>
           ) : null}
 
           <div className="flex flex-col gap-2 border-t border-border pt-5">

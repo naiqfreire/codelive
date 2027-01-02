@@ -6,12 +6,14 @@ import { RegisterPage } from "@/features/auth/RegisterPage"
 import { JoinPage } from "@/features/join/JoinPage"
 import { HostRoomWorkspacePage } from "@/features/rooms/HostRoomWorkspacePage"
 import { HostShellPage } from "@/features/rooms/HostShellPage"
+import { SpectatorRoomPage } from "@/features/spectator/SpectatorRoomPage"
 
 export default function App() {
   return (
     <Routes>
       <Route path="/join" element={<JoinPage />} />
       <Route path="/join/:code" element={<JoinPage />} />
+      <Route path="/watch/:code" element={<SpectatorRoomPage />} />
       <Route element={<PublicOnlyRoute />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
