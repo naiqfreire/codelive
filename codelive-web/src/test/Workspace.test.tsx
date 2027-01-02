@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import App from "@/App"
 import { AuthProvider } from "@/features/auth/AuthContext"
-import { AUTOSAVE_DELAY_MS } from "@/features/rooms/HostCodeEditor"
+import { AUTOSAVE_DELAY_MS, BROADCAST_DEBOUNCE_MS } from "@/features/rooms/HostCodeEditor"
 import { HEARTBEAT_INTERVAL_MS, useRoomHeartbeat } from "@/features/rooms/useRoomHeartbeat"
 import type { WorkspaceItem } from "@/features/rooms/roomApi"
 
@@ -557,6 +557,49 @@ describe("HostCodeEditor", () => {
     })
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent("Saved")
+    })
+  })
+
+  it("broadcasts debounced editor changes to the room updates topic", async () => {
+    workspaceFetch((url, init) => {
+      if (url === "/rooms/ABC234/items") return jsonResponse(200, { items: baseItems() })
+      if (url === "/rooms/ABC234/items/file-main/content") {
+        if (init?.method === "PUT") return jsonResponse(200, { content: "const b = 2" })
+        return jsonResponse(200, { content: "const a = 1" })
+      }
+      return undefined
+    })
+    renderApp()
+    await screen.findByRole("tree", { name: "Workspace files" })
+    const user = userEvent.setup()
+    await user.click(screen.getByRole("button", { name: "Open main.ts" }))
+    const editor = await screen.findByLabelText("Code editor")
+    await waitFor(() => {
+      expect(editor).toHaveValue("const a = 1")
+    })
+    act(() => {
+      stompState.clients.forEach((client) => client.config.onConnect?.())
+    })
+
+    vi.useFakeTimers()
+    fireEvent.change(editor, { target: { value: "const b = 2" } })
+    const editorPublishes = () =>
+      stompState.clients
+        .flatMap((client) => client.published)
+        .filter((message) => message.destination === "/app/room/ABC234/editor")
+
+    act(() => {
+      vi.advanceTimersByTime(BROADCAST_DEBOUNCE_MS - 1)
+    })
+    expect(editorPublishes()).toHaveLength(0)
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    const publishes = editorPublishes()
+    expect(publishes).toHaveLength(1)
+    expect(JSON.parse(String(publishes[0].body))).toEqual({
+      fileId: "file-main",
+      content: "const b = 2",
     })
   })
 
