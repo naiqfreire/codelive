@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card"
 import { useAuth } from "@/features/auth/useAuth"
 import { HostCodeEditor } from "./HostCodeEditor"
 import { fetchTree, normalizeRoomCode, RoomApiError } from "./roomApi"
+import { useRoomBroadcast } from "./useRoomBroadcast"
 import { useRoomHeartbeat } from "./useRoomHeartbeat"
 import { WorkspaceTree } from "./WorkspaceTree"
 
@@ -19,6 +20,7 @@ export function HostRoomWorkspacePage() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
   useRoomHeartbeat(code, Boolean(code))
+  const broadcast = useRoomBroadcast(code)
 
   const treeQuery = useQuery({
     queryKey: ["workspace", code, "tree"],
@@ -125,7 +127,7 @@ export function HostRoomWorkspacePage() {
 
             <section aria-label="Editor panel">
               <Card className="flex min-h-[420px] flex-col px-4 py-4">
-                <HostCodeEditor code={code} file={selectedFile} />
+                <HostCodeEditor code={code} file={selectedFile} onBroadcast={broadcast} />
               </Card>
             </section>
           </div>
