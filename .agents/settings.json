@@ -1,0 +1,50 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm --prefix codelive-web run lint)",
+      "Bash(npm --prefix codelive-web run typecheck)",
+      "Bash(npm --prefix codelive-web run test)",
+      "Bash(npm --prefix codelive-web run build)",
+      "Bash(npm.cmd --prefix codelive-web run lint)",
+      "Bash(npm.cmd --prefix codelive-web run typecheck)",
+      "Bash(npm.cmd --prefix codelive-web run test)",
+      "Bash(npm.cmd --prefix codelive-web run build)",
+      "Bash(cd codelive-api && ./mvnw test)",
+      "Bash(cd codelive-api && .\\mvnw.cmd test)",
+      "Bash(npx playwright test)",
+      "Bash(npx.cmd playwright test)",
+      "Bash(git checkout*)",
+      "Bash(git pull*)",
+      "Bash(git status)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Read(**)",
+      "Edit(.planning/**)",
+      "Edit(codelive-web/src/**)",
+      "Edit(codelive-api/src/**)",
+      "Edit(e2e/**)"
+    ],
+    "deny": [
+      "Bash(rm -rf*)",
+      "Bash(git reset --hard*)",
+      "Bash(git clean*)",
+      "Bash(curl*)",
+      "Bash(wget*)",
+      "Bash(npm install*)",
+      "Bash(npm.cmd install*)",
+      "Bash(chmod*)",
+      "Bash(sudo*)",
+      "Edit(.env*)",
+      "Edit(**/.env*)",
+      "Edit(.agents/**)",
+      "Edit(AGENTS.md)",
+      "Edit(SPEC.md)",
+      "Edit(codelive-web/package-lock.json)",
+      "Edit(codelive-web/package.json)",
+      "Edit(codelive-api/pom.xml)",
+      "Edit(codelive-api/.mvn/**)",
+      "Read(.env*)",
+      "Read(**/.env*)"
+    ]
+  }
+}
